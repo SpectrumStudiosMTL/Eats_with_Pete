@@ -75,7 +75,18 @@ let cartHomeLeftPx = 0; // cart-prop's screen-space "home" left offset (px), rec
 let broCarHomeLeftPx = 0; // same idea for the B.R.O. car
 let lastRenderedX = 0;
 let isWrapping = false;
-let maxScrollTop = 0; // one-way ratchet: highest scrollY reached so far (Pete can't walk backward)
+// MOBILE FIX: the page no longer really scrolls. `walkProgress` (0 = logo at
+// the start, 1 = logo at the end) replaces window.scrollY. Real page
+// scrolling fought phones (URL bar collapsing, bounce, momentum, the
+// scrollTo ratchet), which is what broke the site there.
+let walkProgress = 0;
+const SCROLL_LENGTH_VH = 4; // same feel as the old 500vh scroll page (500vh - one screen)
+// size multiplier: art height / the ~945px-tall desktop window every px
+// value in this file and style.css was hand-tuned on. Set in layout().
+const REF_ART_HEIGHT = 945;
+let uiScale = 1;
+let idleOffsetPx = -300;
+const IS_TOUCH = matchMedia('(hover: none), (pointer: coarse)').matches;
 
 const GROUND_FRACTION = 0.87;
 const PETE_HEIGHT_RATIO = 0.34;
@@ -122,18 +133,21 @@ function playAnim(frames, frameMs, durationMs, onDone){
 function layout(){
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
+  document.documentElement.style.setProperty('--app-h', viewportHeight + 'px');
 
   leadMargin.style.width = viewportWidth + 'px';
   trailMargin.style.width = viewportWidth + 'px';
 
+  const artHeightPx = track.clientHeight || viewportHeight;
+  uiScale = artHeightPx / REF_ART_HEIGHT;
+  document.documentElement.style.setProperty('--s', uiScale);
   const sceneWidth = scene.clientWidth;
-  const artHeightPx = track.clientHeight;
 
   // cart-prop used to be `left:19%` of .scene (inside the transformed .track);
   // now it's a fixed sibling of #pete so its screen position is computed by
   // hand each frame in renderLoop as cartHomeLeftPx + currentX
   const CART_LEFT_FRACTION = 0.08; // moved left from 0.19 to make room for the B.R.O. car
-  cartHomeLeftPx = viewportWidth + CART_LEFT_FRACTION * sceneWidth + 100; // nudged right 100px per feedback
+  cartHomeLeftPx = viewportWidth + CART_LEFT_FRACTION * sceneWidth + 100 * uiScale; // nudged right 100px per feedback
 
   // B.R.O. car sits where the cart used to be, same fixed-sibling pattern
   const BRO_CAR_LEFT_FRACTION = 0.19;
@@ -149,30 +163,31 @@ function layout(){
   pete.style.bottom = (viewportHeight - groundY) + 'px';
 
   // idle spot: static, 300px left of the logo (which sits at screen centre
-  // at rest, since leadMargin is centred and currentX starts at 0)
+  // at rest, since leadMargin is centred and currentX starts at 0).
+  // Scaled with the art, and kept on-screen. If there's no room beside the
+  // logo (portrait phones) the logo lifts up and Pete stands centred below.
+  const logoW = leadMargin.querySelector('.logo-prop').offsetWidth;
+  const peteW = peteHeightPx; // HandsUp frames are ~square
+  const besideOffset = logoW / 2 + 16 * uiScale + peteW / 2;
+  const fitsBeside = viewportWidth / 2 - besideOffset - peteW / 2 >= 8;
+  document.body.classList.toggle('stacked', !fitsBeside);
+  if(fitsBeside){
+    const maxOnScreen = viewportWidth / 2 - peteW / 2 - 8;
+    idleOffsetPx = -Math.min(Math.max(-IDLE_OFFSET_PX * uiScale, besideOffset), maxOnScreen);
+  } else {
+    idleOffsetPx = 0;
+  }
   if(peteState === 'idle'){
-    peteOffsetCurrent = IDLE_OFFSET_PX;
-    peteOffsetTarget = IDLE_OFFSET_PX;
+    peteOffsetCurrent = idleOffsetPx;
+    peteOffsetTarget = idleOffsetPx;
   }
 
   updateTarget();
 }
 
 function updateTarget(){
-  // one-way ratchet: block any backward scroll so Pete can only walk right
-  if(!isWrapping){
-    const sy = window.scrollY;
-    if(sy < maxScrollTop){
-      window.scrollTo(0, maxScrollTop);
-      return; // the scrollTo above re-fires 'scroll' -> this runs again, corrected
-    }
-    maxScrollTop = Math.max(maxScrollTop, sy);
-  }
-
-  const rect = scrollSpace.getBoundingClientRect();
-  const total = scrollSpace.offsetHeight - window.innerHeight;
-  const scrolled = Math.min(Math.max(-rect.top, 0), total);
-  const progress = total > 0 ? scrolled / total : 0;
+  // (one-way: drainScrollQueue only ever moves walkProgress forward)
+  const progress = walkProgress;
 
   targetX = -progress * maxTranslate;
 
@@ -184,19 +199,19 @@ function updateTarget(){
   }
 
   if(peteState === 'idle'){
-    hint.textContent = 'scroll to walk →';
+    hint.textContent = (IS_TOUCH ? 'swipe' : 'scroll') + ' to walk →';
     hint.style.opacity = 1;
   } else if(progress > 0.95){
-    hint.textContent = 'keep scrolling to loop back ↻';
+    hint.textContent = 'keep ' + (IS_TOUCH ? 'swiping' : 'scrolling') + ' to loop back ↻';
     hint.style.opacity = 1;
   } else if(peteState === 'walking' && progress > 0.15 && progress < 0.22){
-    hint.textContent = 'psst — click Pete';
+    hint.textContent = 'psst — ' + (IS_TOUCH ? 'tap' : 'click') + ' Pete';
     hint.style.opacity = 1;
   } else {
     hint.style.opacity = 0;
   }
 
-  if(!isWrapping && total > 0 && scrolled >= total - 2){
+  if(!isWrapping && progress >= 1){
     isWrapping = true;
     // snap fully to the true end position first (pure trailMargin, logo
     // centred, no residual eased lag) so this frame's paint is pixel-identical
@@ -205,13 +220,12 @@ function updateTarget(){
     currentX = targetX;
     track.style.transform = 'translateX(' + currentX + 'px)';
     requestAnimationFrame(() => {
-      window.scrollTo(0, 1);
+      walkProgress = 0;
       currentX = 0;
       targetX = 0;
       lastRenderedX = 0;
-      maxScrollTop = 1; // release the one-way ratchet so forward progress can resume
       track.style.transform = 'translateX(0px)';
-      cartProp.style.transform = 'translate(' + cartHomeLeftPx + 'px, 50px)';
+      cartProp.style.transform = 'translate(' + cartHomeLeftPx + 'px, ' + (50 * uiScale) + 'px)';
       broCarProp.style.transform = 'translate(' + broCarHomeLeftPx + 'px, 0px)';
       setTimeout(() => { isWrapping = false; }, 50);
     });
@@ -231,7 +245,7 @@ pete.addEventListener('click', () => {
       peteState = 'walking';
     } else {
       peteState = 'idle';
-      peteOffsetTarget = IDLE_OFFSET_PX;
+      peteOffsetTarget = idleOffsetPx;
     }
   });
 });
@@ -292,7 +306,7 @@ function checkPointTriggers(){
   for(const s of bgGestureTargets){
     const r = s.el.getBoundingClientRect();
     const dist = Math.abs((r.left + r.width/2) - centerX);
-    if(dist < POINT_TRIGGER_PX && !s.triggered){
+    if(dist < POINT_TRIGGER_PX * uiScale && !s.triggered){
       s.triggered = true;
       peteState = 'point-bg';
       playAnim(POINT_BG_FRAMES, POINT_BG_FRAME_MS, POINT_DURATION_MS, () => {
@@ -300,13 +314,13 @@ function checkPointTriggers(){
       });
       return;
     }
-    if(dist > POINT_RESET_PX) s.triggered = false;
+    if(dist > POINT_RESET_PX * uiScale) s.triggered = false;
   }
 
   for(const g of fgGestureTargets){
     const r = g.el.getBoundingClientRect();
     const dist = Math.abs((r.left + r.width/2) - centerX);
-    if(dist < POINT_TRIGGER_PX && !g.triggered){
+    if(dist < POINT_TRIGGER_PX * uiScale && !g.triggered){
       g.triggered = true;
       peteState = 'point-fg';
       playAnim(POINT_FG_FRAMES, POINT_FG_FRAME_MS, POINT_DURATION_MS, () => {
@@ -314,7 +328,7 @@ function checkPointTriggers(){
       });
       return;
     }
-    if(dist > POINT_RESET_PX) g.triggered = false;
+    if(dist > POINT_RESET_PX * uiScale) g.triggered = false;
   }
 }
 
@@ -352,12 +366,12 @@ function checkProximitySounds(){
     // pressed a key before reaching it. Retrying every frame the whole
     // time Pete is within range gives the unlock (see below) many more
     // chances to have landed by the time he's closest.
-    if(dist < PROXIMITY_SOUND_TRIGGER_PX && !t.triggered && !t.pending){
+    if(dist < PROXIMITY_SOUND_TRIGGER_PX * uiScale && !t.triggered && !t.pending){
       t.pending = true;
       t.sound.currentTime = 0;
       t.sound.play().then(() => { t.triggered = true; }).catch(() => { t.pending = false; });
     }
-    if(dist > PROXIMITY_SOUND_RESET_PX){ t.triggered = false; t.pending = false; }
+    if(dist > PROXIMITY_SOUND_RESET_PX * uiScale){ t.triggered = false; t.pending = false; }
   }
 }
 
@@ -474,21 +488,27 @@ window.addEventListener('wheel', (e) => {
   // he's mid-dance — a click-triggered dance should hold him in place
   if(lostFoundOpen || mysteryCarrotOpen || window.miniGameOpen || siteLoading || peteState === 'dance') return;
   e.preventDefault();
-  queueScroll(e.deltaY);
+  // vertical wheel, or a sideways two-finger trackpad swipe
+  queueScroll(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
 }, { passive:false });
 
-let touchStartY = null;
+// touch: swipe UP or swipe LEFT both walk forward (whichever way the thumb
+// naturally goes on a sideways street)
+let touchLast = null;
 window.addEventListener('touchstart', (e) => {
-  touchStartY = e.touches[0].clientY;
+  touchLast = { x:e.touches[0].clientX, y:e.touches[0].clientY };
 }, { passive:true });
 window.addEventListener('touchmove', (e) => {
   if(lostFoundOpen || mysteryCarrotOpen || window.miniGameOpen || siteLoading || peteState === 'dance') return;
-  if(touchStartY === null) return;
-  const y = e.touches[0].clientY;
-  queueScroll(touchStartY - y);
-  touchStartY = y;
+  if(touchLast === null) return;
   e.preventDefault();
+  const x = e.touches[0].clientX, y = e.touches[0].clientY;
+  const dx = touchLast.x - x, dy = touchLast.y - y;
+  if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return; // finger resting — ignore jitter
+  queueScroll(Math.abs(dx) > Math.abs(dy) ? dx : dy);
+  touchLast = { x, y };
 }, { passive:false });
+window.addEventListener('touchend', () => { touchLast = null; }, { passive:true });
 
 const SCROLL_KEY_PX = {
   ' ': 120, 'ArrowRight': 40, 'ArrowLeft': -40,
@@ -508,13 +528,21 @@ function drainScrollQueue(dtMs){
   if(scrollQueuePx !== 0){
     const maxStep = MAX_SCROLL_PX_PER_SEC * (dtMs / 1000);
     const step = Math.sign(scrollQueuePx) * Math.min(Math.abs(scrollQueuePx), maxStep);
-    window.scrollBy(0, step);
     scrollQueuePx -= step;
+    // one-way street: backward input is simply ignored (was the scroll ratchet).
+    // MAX_SCROLL_PX_PER_SEC was tuned on the ~945px desktop, so scale it with
+    // the screen height to keep the same walk speed through the street.
+    if(step > 0 && !isWrapping){
+      walkProgress = Math.min(1, walkProgress + step / (SCROLL_LENGTH_VH * window.innerHeight / uiScale));
+      updateTarget();
+    }
   }
 }
 
-window.addEventListener('scroll', updateTarget, { passive:true });
 window.addEventListener('resize', layout);
+if(window.visualViewport) window.visualViewport.addEventListener('resize', layout);
+window.addEventListener('orientationchange', () => setTimeout(layout, 300));
+if(document.fonts && document.fonts.ready) document.fonts.ready.then(layout); // logo width changes once the pixel font loads
 
 if(bgImg.complete && bgImg.naturalWidth > 0){
   layout();
@@ -572,12 +600,12 @@ function renderLoop(){
   const walkedThisFrame = Math.abs(targetX - currentX);
   currentX = targetX;
   track.style.transform = 'translateX(' + currentX + 'px)';
-  cartProp.style.transform = 'translate(' + (cartHomeLeftPx + currentX) + 'px, 50px)';
+  cartProp.style.transform = 'translate(' + (cartHomeLeftPx + currentX) + 'px, ' + (50 * uiScale) + 'px)';
   broCarProp.style.transform = 'translate(' + (broCarHomeLeftPx + currentX) + 'px, 0px)';
 
   if(peteOffsetTarget === 0){
-    walkOffsetProgress = Math.min(-IDLE_OFFSET_PX, walkOffsetProgress + walkedThisFrame);
-    peteOffsetCurrent = IDLE_OFFSET_PX + walkOffsetProgress;
+    walkOffsetProgress = Math.min(-idleOffsetPx, walkOffsetProgress + walkedThisFrame);
+    peteOffsetCurrent = idleOffsetPx + walkOffsetProgress;
   } else {
     peteOffsetCurrent = peteOffsetTarget;
   }
@@ -652,7 +680,7 @@ function renderLoop(){
       }
     } else {
       const delta = Math.abs(currentX - lastRenderedX);
-      if(delta > FRAME_DISTANCE){
+      if(delta > FRAME_DISTANCE * uiScale){
         lastRenderedX = currentX;
         frameIndex = (frameIndex + 1) % WALK_FRAMES.length;
         peteImg.src = WALK_FRAMES[frameIndex];
@@ -770,17 +798,27 @@ bananaCrateProp.addEventListener('click', (e) => {
   snd.currentTime = 0;
   snd.play().catch(() => {});
 });
-const UNLOCK_EVENTS = ['pointerdown', 'mousedown', 'keydown', 'touchstart', 'wheel'];
+// iOS Safari only counts touchEND / click as a real tap (touchstart and
+// wheel don't unlock audio there), so listen for those too, and keep
+// retrying on each gesture until the ambience track actually starts —
+// the old version gave up after the very first event, even if it failed.
+// Sounds are muted while being unlocked so nothing audibly blips.
+const UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'mousedown', 'touchend', 'click', 'keydown'];
 let audioUnlocked = false;
+let audioUnlocking = false;
 function unlockAudioOnce(){
-  if(audioUnlocked) return;
-  audioUnlocked = true;
+  if(audioUnlocked || audioUnlocking) return;
+  audioUnlocking = true;
   allSounds.forEach(a => {
-    a.play().then(() => {
-      if(a !== ambienceSound){ a.pause(); a.currentTime = 0; }
-    }).catch(() => {});
+    if(a === ambienceSound) return;
+    a.muted = true;
+    a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = isMuted; })
+            .catch(() => { a.muted = isMuted; });
   });
-  UNLOCK_EVENTS.forEach(ev => window.removeEventListener(ev, unlockAudioOnce, true));
+  ambienceSound.play().then(() => {
+    audioUnlocked = true;
+    UNLOCK_EVENTS.forEach(ev => window.removeEventListener(ev, unlockAudioOnce, true));
+  }).catch(() => {}).finally(() => { audioUnlocking = false; });
 }
 UNLOCK_EVENTS.forEach(ev => window.addEventListener(ev, unlockAudioOnce, { capture:true, passive:true }));
 
@@ -872,3 +910,9 @@ window.addEventListener('keydown', (e) => {
   if(mysteryCarrotOpen && e.key === 'Escape') closeMysteryCarrot();
 });
 
+
+// --- pause the street ambience while the tab/app is in the background ----
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) ambienceSound.pause();
+  else if(!isMuted && audioUnlocked && !window.miniGameOpen) ambienceSound.play().catch(() => {});
+});

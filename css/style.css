@@ -3,15 +3,39 @@
   --red:#c62a2a;
   --yellow:#ffd84d;
   --cream:#f3ecd8;
-  --art-height: 100vh; /* full height again — Pete's scale reads better this way */
+  --art-height: var(--app-h); /* full height again — Pete's scale reads better this way */
+  /* --app-h: the real visible height, set from window.innerHeight in
+     main.js. Plain 100vh on phones includes the strip hidden behind the
+     browser toolbars, which pushed the ground line off the sidewalk. */
+  --app-h: 100vh;
+  /* --s: size multiplier = art height / 945px (the desktop height all the
+     hand-tuned px values below were dialed in on). Set in main.js layout().
+     Every fixed px size/nudge is written as calc(Npx * var(--s)) so props
+     keep the same size & spot relative to the art on phones. */
+  --s: 1;
 }
 *{ box-sizing:border-box; }
-html,body{ margin:0; }
+html,body{
+  margin:0;
+  height:100%;
+  overflow:hidden;           /* nothing really scrolls — the walk is virtual (main.js) */
+  overscroll-behavior:none;  /* no pull-to-refresh / rubber-band bounce on phones */
+}
 /* the scrollbar just drives Pete's position via JS — not meant to be a
    visible/usable UI element, so hide it across browsers */
 html{ scrollbar-width:none; -ms-overflow-style:none; }
 html::-webkit-scrollbar{ display:none; }
-body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
+body{
+  font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff;
+  -webkit-tap-highlight-color:transparent;
+}
+/* no text-selection / "save image" popups when long-pressing the street */
+.viewport, .pete, .cart-prop, .bro-car-prop{
+  -webkit-user-select:none; user-select:none;
+  -webkit-touch-callout:none;
+  touch-action:none;         /* swipes are handled in main.js */
+}
+.viewport img, .pete img, .cart-prop img{ -webkit-user-drag:none; }
 .pixel{ font-family:'Press Start 2P', monospace; }
 
 /* Animated grain overlay — a single small noise tile, GPU-composited via
@@ -74,14 +98,14 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
 }
 
 .scroll-space{
-  height: 500vh;
+  height:100%;
   position:relative;
 }
 
 .viewport{
-  position:sticky;
-  top:0;
-  height:100vh;
+  position:fixed;
+  top:0; left:0; right:0;
+  height:var(--app-h);
   overflow:hidden;
   background:#fff;
   display:flex;
@@ -111,7 +135,13 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
   position:absolute;
   bottom:14%; /* roughly the same ground line as the carrot peddler/cart */
   right:10%;  /* between the logo and the scene edge, in Pete's walking path */
-  transform:translateX(1000px) translateY(-20px); /* pushed fully off-screen at load, nudged up per feedback */
+  /* was right:10% + translateX(1000px) — that depended on the window
+     WIDTH, so on a phone he landed somewhere else on the street. Now his
+     right edge sits a fixed distance into the street (same spot as on a
+     ~1920px-wide desktop), which is still fully off-screen at load. */
+  right:auto;
+  left:calc(100% + var(--art-height) * 0.855 - var(--art-height) * 0.48 * 1.7778);
+  transform:translateY(calc(-20px * var(--s))); /* nudged up per feedback */
   height:48%; /* scaled up 100% per feedback */
   width:auto;
   z-index:1;
@@ -123,12 +153,19 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
 .logo-prop{
   background:#fff;
   border:6px solid var(--ink);
-  padding:32px 52px;
+  /* sizes in em so the whole sign shrinks with the font on small screens
+     (40px font / 32x52px padding on desktop, same as before) */
+  font-size:clamp(16px, min(5.2vw, 4.25vh), 40px);
+  padding:0.8em 1.3em;
   box-shadow:10px 14px 0 rgba(0,0,0,0.3);
+  transition:transform .4s ease;
 }
+/* portrait phones: no room for Pete beside the logo, so the sign lifts up
+   and Pete stands underneath it (class toggled in main.js layout()) */
+.stacked .logo-prop{ transform:translateY(calc(var(--art-height) * -0.2)); }
 .logo-prop h1{
   font-family:'Press Start 2P';
-  font-size:40px;
+  font-size:1em;
   color:var(--red);
   margin:0;
   text-align:center;
@@ -177,7 +214,7 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
   bottom:13%;
   left:0; /* explicit anchor — horizontal position is driven entirely by
      the JS transform below, left:0 just fixes the static baseline */
-  width:420px; /* was width:16% (capped by max-width:420px anyway since
+  width:calc(420px * var(--s)); /* scales with the art (420px on desktop). was width:16% (capped by max-width:420px anyway since
      that % was relative to the huge scrolling scene) — hardcoded so the
      rendered size is unchanged now that this is fixed-positioned */
   z-index:15;           /* now a real sibling of #pete (also fixed), so
@@ -197,7 +234,7 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
   position:fixed;
   bottom:0; /* cropped flush at the art's bottom edge by design, not the sidewalk-line offset the cart uses */
   left:0; /* explicit anchor — horizontal position driven by the JS transform, same pattern as .cart-prop */
-  width:1500px; /* almost doubled from 806px — meant to read as a close foreground object, per feedback */
+  width:calc(1500px * var(--s)); /* scales with the art. almost doubled from 806px — meant to read as a close foreground object, per feedback */
   z-index:15; /* same foreground tier as .cart-prop, above Pete (z-index:10) */
   pointer-events:none;
 }
@@ -224,14 +261,14 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
   top:23.5%;
   height:22.35%; /* scaled up 50%, then another 5%, per feedback */
   width:auto; /* natural aspect ratio of the real sign art, not forced square */
-  transform:translate(-45px, -30px); /* nudged left/up per feedback */
+  transform:translate(calc(-45px * var(--s)), calc(-30px * var(--s))); /* nudged left/up per feedback */
   z-index:2; /* above the bg, below storefronts/props/Pete */
   pointer-events:auto;
   cursor:pointer;
   user-select:none;
   transition:transform .2s;
 }
-.lost-found-icon:hover{ transform:translate(-45px, -30px) scale(1.08); }
+.lost-found-icon:hover{ transform:translate(calc(-45px * var(--s)), calc(-30px * var(--s))) scale(1.08); }
 
 .banana-crate-prop{
   position:absolute;
@@ -245,7 +282,7 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
   pointer-events:auto;
   cursor:pointer;
   user-select:none;
-  transform:translate(100px, -50px); /* nudged right 100px, up 50px per feedback */
+  transform:translate(calc(100px * var(--s)), calc(-50px * var(--s))); /* nudged right 100px, up 50px per feedback */
 }
 
 .video-modal{
@@ -524,7 +561,9 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
 
 .hint{
   position:fixed;
-  bottom:3%;
+  bottom:calc(3% + env(safe-area-inset-bottom, 0px));
+  white-space:nowrap;
+  pointer-events:none;
   left:50%;
   transform:translateX(-50%);
   z-index:11;
@@ -538,8 +577,11 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
 
 #muteBtn{
   position:fixed;
-  top:16px;
-  right:16px;
+  top:calc(16px + env(safe-area-inset-top, 0px));
+  right:calc(16px + env(safe-area-inset-right, 0px));
+  padding:0;
+  color:var(--ink);
+  touch-action:manipulation;
   z-index:40;
   width:44px;
   height:44px;
@@ -558,12 +600,55 @@ body{ font-family:'Baloo 2', sans-serif; color:var(--ink); background:#fff; }
 #muteBtn:hover{ transform:scale(1.08); }
 #muteBtn:active{ transform:scale(0.95); }
 
-footer{
-  position:relative;
-  text-align:center;
-  padding:60px 20px;
-  background:#fff;
-  font-family:'Press Start 2P';
-  font-size:11px;
-  color:var(--ink);
+/* ---- banana mini-game: touch D-pad (only on touch screens) ------------ */
+.game-dpad{ display:none; }
+@media (hover:none), (pointer:coarse){
+  .game-dpad{
+    display:grid;
+    grid-template-columns:repeat(3, 52px);
+    grid-template-rows:repeat(2, 46px);
+    gap:6px;
+    justify-content:center;
+    touch-action:none;
+  }
+  .game-dpad button{
+    font-size:16px;
+    color:var(--ink);
+    background:var(--yellow);
+    border:3px solid var(--ink);
+    box-shadow:2px 3px 0 rgba(0,0,0,0.3);
+    padding:0;
+    touch-action:none;
+    -webkit-user-select:none; user-select:none;
+  }
+  .game-dpad button:active{ transform:scale(0.92); background:#ffe98a; }
+  .game-dpad [data-dir="up"]   { grid-column:2; grid-row:1; }
+  .game-dpad [data-dir="left"] { grid-column:1; grid-row:2; }
+  .game-dpad [data-dir="down"] { grid-column:2; grid-row:2; }
+  .game-dpad [data-dir="right"]{ grid-column:3; grid-row:2; }
+  /* the maze is taller than wide — cap its height so the D-pad always fits
+     on screen under it (width follows automatically, aspect preserved) */
+  .game-modal-content{ max-height:calc(var(--app-h) * 0.94); }
+  #bananaGameCanvas{
+    touch-action:none;
+    width:auto;
+    height:auto;
+    max-width:100%;
+    max-height:calc(var(--app-h) * 0.94 - 175px);
+  }
+}
+/* small/landscape phones: let the game box use the full height and keep
+   the board from pushing the D-pad off-screen */
+@media (max-height:600px) and (orientation:landscape){
+  .game-modal-content{
+    width:auto; max-width:96vw; max-height:calc(var(--app-h) * 0.96);
+    padding:8px; gap:6px 14px;
+    flex-direction:row; flex-wrap:wrap; justify-content:center; align-items:center;
+  }
+  .game-hud{ font-size:8px; padding-right:26px; }
+  #bananaGameCanvas{ width:auto; height:auto; max-width:60vw; max-height:calc(var(--app-h) * 0.96 - 50px); }
+}
+@media (max-width:600px){
+  .game-hud{ font-size:8px; padding-right:26px; }
+  .video-modal-close, .game-modal-close{ top:-14px; right:-8px; }
 }

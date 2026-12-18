@@ -307,6 +307,38 @@ function setState(next, timer){
 
 // --- input --------------------------------------------------------------
 const KEY_DIR = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT };
+// --- touch controls (phones/tablets have no arrow keys) -------------------
+// 1) swipe anywhere on the game board: the direction of the swipe steers
+//    Peter, and a long drag can steer repeatedly without lifting the finger
+// 2) an on-screen D-pad (#gameDpad, only shown on touch screens via CSS)
+const SWIPE_MIN_PX = 18;
+let swipeOrigin = null;
+function steer(dir){ if(state === 'playing') peter.nextDir = dir; }
+canvas.addEventListener('touchstart', (e) => {
+  const t = e.touches[0];
+  swipeOrigin = { x:t.clientX, y:t.clientY };
+  e.preventDefault();
+}, { passive:false });
+canvas.addEventListener('touchmove', (e) => {
+  if(!swipeOrigin) return;
+  const t = e.touches[0];
+  const dx = t.clientX - swipeOrigin.x, dy = t.clientY - swipeOrigin.y;
+  if(Math.max(Math.abs(dx), Math.abs(dy)) >= SWIPE_MIN_PX){
+    steer(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? RIGHT : LEFT) : (dy > 0 ? DOWN : UP));
+    swipeOrigin = { x:t.clientX, y:t.clientY }; // re-anchor so the next turn can be swiped mid-drag
+  }
+  e.preventDefault();
+}, { passive:false });
+canvas.addEventListener('touchend', () => { swipeOrigin = null; });
+
+const DPAD_DIRS = { up: UP, down: DOWN, left: LEFT, right: RIGHT };
+document.querySelectorAll('#gameDpad [data-dir]').forEach(btn => {
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    steer(DPAD_DIRS[btn.dataset.dir]);
+  });
+});
+
 function handleKeydown(e){
   if(e.key in KEY_DIR){
     e.preventDefault();

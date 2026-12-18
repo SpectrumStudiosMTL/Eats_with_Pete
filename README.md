@@ -45,6 +45,24 @@ reloading the whole blob. This version keeps the same page/behavior but:
 - **Tweak walk speed, scroll behavior, Pete's positioning, etc.**: all in
   `js/main.js`.
 
+## Mobile notes
+
+- The page doesn't really scroll any more. Wheel, trackpad, arrow keys and
+  swipes (up OR left) drive a virtual walk position (`walkProgress` in
+  `js/main.js`). Real page scrolling fought phones (URL bar collapsing,
+  bounce, momentum, the scrollTo ratchet).
+- Hand-tuned px values (cart/B.R.O. car size, nudges, Pete's idle spot,
+  trigger distances, walk speed) are scaled by `--s` / `uiScale` = art height
+  / 945px, the desktop height they were tuned on. When adding a new px nudge
+  in CSS, write it as `calc(40px * var(--s))` so it stays put on phones.
+- Keep animation frames close to their on-screen size. Phones run out of
+  memory decoding big frame sequences: a 1920x1080 frame costs ~8MB of RAM
+  no matter how small the PNG file is. The Lost & Found sign, Cheese Kid
+  and banana stand frames were downscaled for this.
+- The banana mini-game has swipe + an on-screen D-pad on touch screens.
+- iOS only allows sound after a real tap (touchend/click), so every sound is
+  unlocked on the first tap.
+
 ## Running locally
 
 Any static file server works, e.g.:
