@@ -52,8 +52,9 @@ reloading the whole blob. This version keeps the same page/behavior but:
 
 ## Mobile notes
 
-- The page doesn't really scroll any more. Wheel, trackpad, arrow keys and
-  swipes (up OR left) drive a virtual walk position (`walkProgress` in
+- The page doesn't really scroll any more. Wheel, trackpad and arrow keys
+  (desktop) or press-and-hold (phones: right half / ▶ pad = forward, left
+  half / ◀ pad = back) drive a virtual walk position (`walkProgress` in
   `js/main.js`). Real page scrolling fought phones (URL bar collapsing,
   bounce, momentum, the scrollTo ratchet).
 - Hand-tuned px values (cart/B.R.O. car size, nudges, Pete's idle spot,
@@ -65,6 +66,7 @@ reloading the whole blob. This version keeps the same page/behavior but:
   no matter how small the PNG file is. The Lost & Found sign, Cheese Kid
   and banana stand frames were downscaled for this.
 - The banana mini-game has swipe + an on-screen D-pad on touch screens.
+  The Street Arcade games (js/mini-games.js) are tap/drag based.
 - iOS only allows sound after a real tap (touchend/click), so every sound is
   unlocked on the first tap.
 

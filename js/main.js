@@ -211,10 +211,10 @@ function updateTarget(){
   }
 
   if(peteState === 'idle'){
-    hint.textContent = (IS_TOUCH ? 'swipe' : 'scroll') + ' to walk →';
+    hint.textContent = IS_TOUCH ? 'hold ▶ to walk' : 'scroll to walk →';
     hint.style.opacity = 1;
   } else if(progress > 0.95){
-    hint.textContent = 'keep ' + (IS_TOUCH ? 'swiping' : 'scrolling') + ' to loop back ↻';
+    hint.textContent = 'keep ' + (IS_TOUCH ? 'walking' : 'scrolling') + ' to loop back ↻';
     hint.style.opacity = 1;
   } else if(peteState === 'walking' && progress > 0.15 && progress < 0.22){
     hint.textContent = 'psst — ' + (IS_TOUCH ? 'tap' : 'click') + ' Pete';
@@ -512,23 +512,52 @@ window.addEventListener('wheel', (e) => {
   queueScroll(Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY);
 }, { passive:false });
 
-// touch: swipe UP or swipe LEFT both walk forward (whichever way the thumb
-// naturally goes on a sideways street)
-let touchLast = null;
+// touch: PRESS AND HOLD to walk, like mobile side-scrollers. Swiping only
+// moved Pete while the finger was actually sliding, which felt broken.
+//  - hold the right half of the screen (or the ▶ pad) -> walk forward
+//  - hold the left half (or the ◀ pad)                 -> walk back
+//  - let go -> stop
+// Touches that start on Pete, a prop, a badge or a button are left alone, so
+// taps on them still work exactly as before.
+const TOUCH_INTERACTIVE = '#pete, .cart-prop, .carrot-prop, .banana-stand-prop, .banana-crate-prop, .lost-found-icon, .cheesekid-prop, .arcade-badge, .banana-best, button, a, video, .video-modal, .game-modal';
+const walkPadFwd = document.getElementById('walkPadFwd');
+const walkPadBack = document.getElementById('walkPadBack');
+let holdDir = 0;            // +1 forward, -1 back, 0 not holding
+let holdTouchId = null;
+let holdFromPad = false;
+function setHold(dir){
+  holdDir = dir;
+  walkPadFwd.classList.toggle('active', dir > 0);
+  walkPadBack.classList.toggle('active', dir < 0);
+}
 window.addEventListener('touchstart', (e) => {
-  touchLast = { x:e.touches[0].clientX, y:e.touches[0].clientY };
+  if(inputBlocked() || holdTouchId !== null) return;
+  const t = e.changedTouches[0];
+  const el = e.target.closest ? e.target : null;
+  const pad = el && el.closest('.walk-pad');
+  if(!pad && el && el.closest(TOUCH_INTERACTIVE)) return;
+  holdTouchId = t.identifier;
+  holdFromPad = !!pad;
+  setHold(pad ? Number(pad.dataset.dir) : (t.clientX >= window.innerWidth / 2 ? 1 : -1));
 }, { passive:true });
 window.addEventListener('touchmove', (e) => {
-  if(inputBlocked()) return;
-  if(touchLast === null) return;
-  e.preventDefault();
-  const x = e.touches[0].clientX, y = e.touches[0].clientY;
-  const dx = touchLast.x - x, dy = touchLast.y - y;
-  if(Math.abs(dx) < 1 && Math.abs(dy) < 1) return; // finger resting — ignore jitter
-  queueScroll(Math.abs(dx) > Math.abs(dy) ? dx : dy);
-  touchLast = { x, y };
+  if(holdTouchId === null) return;
+  e.preventDefault(); // no page bounce / pull-to-refresh while walking
+  if(holdFromPad) return;
+  // sliding the thumb across the middle changes direction
+  for(const t of e.changedTouches){
+    if(t.identifier === holdTouchId) setHold(t.clientX >= window.innerWidth / 2 ? 1 : -1);
+  }
 }, { passive:false });
-window.addEventListener('touchend', () => { touchLast = null; }, { passive:true });
+function endHold(e){
+  if(holdTouchId === null) return;
+  for(const t of e.changedTouches){
+    if(t.identifier === holdTouchId){ holdTouchId = null; setHold(0); }
+  }
+}
+window.addEventListener('touchend', endHold, { passive:true });
+window.addEventListener('touchcancel', endHold, { passive:true });
+window.addEventListener('blur', () => { holdTouchId = null; setHold(0); });
 
 const SCROLL_KEY_PX = {
   ' ': 120, 'ArrowRight': 40, 'ArrowLeft': -40,
@@ -622,6 +651,11 @@ function renderLoop(){
   const dtMs = now - lastFrameTime;
   lastFrameTime = now;
   // frozen while dancing — see the click handler and input listeners above
+  // touch hold-to-walk keeps topping up the walk queue while held
+  if(holdDir !== 0){
+    if(inputBlocked()){ if(peteState !== 'dance'){ holdTouchId = null; setHold(0); } }
+    else queueScroll(holdDir);
+  }
   if(peteState !== 'dance') drainScrollQueue(dtMs);
 
   // no easing here on purpose — currentX tracks targetX directly so walk
