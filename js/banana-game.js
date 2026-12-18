@@ -268,6 +268,8 @@ let livePellets, livePowers;
 let peter, bros;
 let state, stateTimer;
 let lives, round, score;
+let bestScore = 0;
+try { bestScore = parseInt(localStorage.getItem('eatsWithPeteBananaBest'), 10) || 0; } catch(e) {}
 let frightenedTimer;
 let lastPrevLives = null, lastPrevRound = null, lastPrevScore = null;
 
@@ -762,7 +764,16 @@ function render(){
 function updateHUD(){
   if(lives !== lastPrevLives){ hudLives.textContent = 'LIVES: ' + lives; lastPrevLives = lives; }
   if(round !== lastPrevRound){ hudRound.textContent = 'ROUND ' + round + '/' + TOTAL_ROUNDS; lastPrevRound = round; }
-  if(score !== lastPrevScore){ hudScore.textContent = 'SCORE: ' + score; lastPrevScore = score; }
+  if(score !== lastPrevScore){
+    hudScore.textContent = 'SCORE: ' + score;
+    lastPrevScore = score;
+    // MOCKUP 4: remember the best score on this device
+    if(score > bestScore){
+      bestScore = score;
+      try { localStorage.setItem('eatsWithPeteBananaBest', String(bestScore)); } catch(e) {}
+      window.dispatchEvent(new Event('bananabest'));
+    }
+  }
 }
 
 // --- loop / open / close ---------------------------------------------------
@@ -807,7 +818,7 @@ function close(){
 backdrop.addEventListener('click', close);
 closeBtn.addEventListener('click', close);
 
-window.BananaGame = { open, close };
+window.BananaGame = { open, close, best: () => bestScore };
 window.miniGameOpen = false;
 
 })();
