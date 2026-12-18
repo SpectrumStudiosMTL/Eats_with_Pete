@@ -12,6 +12,11 @@ js/
   early-init.js        Tiny script that must run first (disables browser scroll
                         restoration so the page always reloads at the logo)
   main.js              All interactive/animation/audio logic
+  banana-game.js       Banana Blitz mini-game (banana stand)
+  mini-games.js        Street Arcade: Hot Dog Rush (cart), Mystery Carrot
+                        Shuffle (carrot peddler), Whack-a-Cheese (Cheese
+                        Kid). Launched from the PLAY/BEST badges, which are
+                        <button data-arcade="..."> elements in index.html
 assets/
   images/               Every PNG/JPG used by the page (background scene,
                         walk-cycle frames, dance frames, point-gesture frames,

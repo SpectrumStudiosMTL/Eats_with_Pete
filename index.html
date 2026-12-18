@@ -53,6 +53,8 @@
         <!-- ambient wiggle loop filling the blank walk-up stretch before the
              storefronts start — purely decorative, independent of scroll -->
         <img class="cheesekid-prop" id="cheesekidImg" src="" alt="">
+        <!-- Street Arcade launcher: Whack-a-Cheese (js/mini-games.js) -->
+        <button class="arcade-badge pixel badge-cheese" data-arcade="cheese" aria-label="Play Whack-a-Cheese">PLAY<br>ME!</button>
       </div>
 
       <div class="scene" id="scene">
@@ -69,6 +71,8 @@
 
         <div class="carrot-prop" id="carrotProp">
           <img id="carrotImg" src="" alt="Carrot peddler">
+          <!-- Street Arcade launcher: Mystery Carrot Shuffle -->
+          <button class="arcade-badge pixel badge-carrot" data-arcade="carrot" aria-label="Play Mystery Carrot Shuffle">PLAY<br>ME!</button>
         </div>
 
         <!-- Banana stand — purely decorative background element, ambient
@@ -115,6 +119,8 @@
 
 <div class="cart-prop">
   <img src="assets/images/cart_prop.png" alt="hot dog cart">
+  <!-- Street Arcade launcher: Hot Dog Rush -->
+  <button class="arcade-badge pixel badge-hotdog" data-arcade="hotdog" aria-label="Play Hot Dog Rush">PLAY<br>ME!</button>
 </div>
 
 <!-- B.R.O. patrol car — foreground prop, same fixed-sibling-of-#pete
@@ -185,6 +191,20 @@
   </div>
 </div>
 
+<!-- Street Arcade: Hot Dog Rush / Carrot Shuffle / Whack-a-Cheese (js/mini-games.js) -->
+<div class="game-modal" id="arcadeModal" aria-hidden="true">
+  <div class="game-modal-backdrop" id="arcadeBackdrop"></div>
+  <div class="game-modal-content arcade-content">
+    <button class="game-modal-close pixel" id="arcadeClose" aria-label="Close">&times;</button>
+    <div class="game-hud pixel">
+      <span id="arcadeHudLeft">SCORE 0</span>
+      <span id="arcadeTitle">ARCADE</span>
+      <span id="arcadeHudRight"></span>
+    </div>
+    <canvas id="arcadeCanvas"></canvas>
+  </div>
+</div>
+
 <audio id="gameBananaSound1" src="assets/audio/Banana_sound1.mp3" preload="auto"></audio>
 <audio id="gameBananaSound2" src="assets/audio/Banana_sound2.mp3" preload="auto"></audio>
 <audio id="gameFreezeSound" src="assets/audio/Freeze.mp3" preload="auto"></audio>
@@ -195,6 +215,7 @@
 
 
 <script src="js/banana-game.js"></script>
+<script src="js/mini-games.js"></script>
 <script src="js/main.js"></script>
 
 </body>
