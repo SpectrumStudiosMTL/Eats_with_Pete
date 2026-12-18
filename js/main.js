@@ -82,16 +82,14 @@ let isWrapping = false;
 let walkProgress = 0;
 
 /* ==== MOCKUP IDEAS (branch ideas-mockup) ==================================
-   1. shop doors   2. "Yeah!" at the end of the street   3. walk backwards
-   4. mini-game best score   5. day -> sunset -> night each lap
+   - "Yeah!" at the end of the street   - walk backwards
+   - mini-game best score
    ======================================================================== */
-let shopOpen = false;          // shop card popup open — freezes walking
 let facingLeft = false;        // Pete walking backwards (sprite mirrored)
 let endCelebrated = false;     // "Yeah!" already played this lap
-let lapCount = 0;              // how many times the street has looped
 let sceneWidthPx = 0;          // cached in layout()
 function inputBlocked(){
-  return lostFoundOpen || mysteryCarrotOpen || window.miniGameOpen || siteLoading || shopOpen || peteState === 'dance';
+  return lostFoundOpen || mysteryCarrotOpen || window.miniGameOpen || siteLoading || peteState === 'dance';
 }
 const SCROLL_LENGTH_VH = 4; // same feel as the old 500vh scroll page (500vh - one screen)
 // size multiplier: art height / the ~945px-tall desktop window every px
@@ -225,7 +223,7 @@ function updateTarget(){
     hint.style.opacity = 0;
   }
 
-  // MOCKUP 2: "Yeah!" once Pete steps off the end of the street art
+  // MOCKUP: "Yeah!" once Pete steps off the end of the street art
   if(!endCelebrated && peteState === 'walking' && !animFrames && !facingLeft &&
      progress * maxTranslate >= sceneWidthPx + window.innerWidth * 0.62){
     endCelebrated = true;
@@ -249,10 +247,7 @@ function updateTarget(){
       cartProp.style.transform = 'translate(' + cartHomeLeftPx + 'px, ' + (50 * uiScale) + 'px)';
       broCarProp.style.transform = 'translate(' + broCarHomeLeftPx + 'px, 0px)';
       setTimeout(() => { isWrapping = false; }, 50);
-      // MOCKUP 5: each lap changes the time of day
       endCelebrated = false;
-      lapCount++;
-      applyTimeOfDay(true);
     });
   }
 }
@@ -562,7 +557,7 @@ function drainScrollQueue(dtMs){
         walkProgress = Math.min(1, walkProgress + delta);
         facingLeft = false;
       } else if(hasArrived){
-        // MOCKUP 3: walking backwards (sprite mirrored). Stops once the
+        // MOCKUP: walking backwards (sprite mirrored). Stops once the
         // start of the street reaches Pete, so he never walks over the logo.
         const minProgress = (window.innerWidth / 2) / maxTranslate;
         const next = Math.max(walkProgress + delta, Math.min(walkProgress, minProgress));
@@ -953,15 +948,10 @@ document.addEventListener('visibilitychange', () => {
 });
 
 /* ==========================================================================
-   MOCKUP 2 + 5: end-of-street celebration and time of day per lap
+   MOCKUP: end-of-street celebration
    ========================================================================== */
 const YEAH_PINGPONG = [...YEAH_FRAMES, ...YEAH_FRAMES.slice(1, -1).reverse()];
 preloadFrames([YEAH_FRAMES], 'low');
-const TIMES_OF_DAY = [
-  { key:'day',    label:'DAY' },
-  { key:'sunset', label:'SUNSET' },
-  { key:'night',  label:'NIGHT' },
-];
 const lapBanner = document.getElementById('lapBanner');
 let lapBannerTimer = null;
 function showBanner(html, ms){
@@ -976,70 +966,11 @@ function celebrateEndOfStreet(){
   scrollQueuePx = 0;
   peteState = 'dance'; // reuses the dance freeze: no walking mid-celebration
   playAnim(YEAH_PINGPONG, 110, 2400, () => { peteState = 'walking'; });
-  const next = TIMES_OF_DAY[(lapCount + 1) % TIMES_OF_DAY.length];
-  showBanner('YEAH!<br><small>STREET COMPLETE · NEXT LAP: ' + next.label + '</small>', 2600);
+  showBanner('YEAH!<br><small>STREET COMPLETE</small>', 2600);
 }
-function applyTimeOfDay(announce){
-  const tod = TIMES_OF_DAY[lapCount % TIMES_OF_DAY.length];
-  document.body.dataset.tod = tod.key;
-  if(announce) showBanner('LAP ' + (lapCount + 1) + '<br><small>' + tod.label + '</small>', 2200);
-}
-applyTimeOfDay(false);
 
 /* ==========================================================================
-   MOCKUP 1: shop doors — tap a shop sign to open its card
-   (all text + links below are PLACEHOLDERS to replace with real content)
-   ========================================================================== */
-const SHOPS = {
-  episodes: { title:'EPISODES', body:'Every episode of Eats with Pete, newest first.', cta:'WATCH NOW', href:'#' },
-  recipes:  { title:'RECIPES',  body:'Cook along with Pete — recipes from the show.', cta:'GET COOKING', href:'#' },
-  skits:    { title:'SKITS',    body:'Short bits, outtakes and street skits.', cta:'WATCH SKITS', href:'#' },
-  shop:     { title:'SHOP',     body:'Merch from the street. Hot dogs not included.', cta:'VISIT SHOP', href:'#' },
-  about:    { title:'ABOUT',    body:'Who is Pete? Where is this street? Socials + contact.', cta:'MEET PETE', href:'#' },
-};
-const shopModal = document.getElementById('shopModal');
-const shopTitle = document.getElementById('shopTitle');
-const shopBody = document.getElementById('shopBody');
-const shopCta = document.getElementById('shopCta');
-function openShop(key){
-  const info = SHOPS[key];
-  if(!info || window.miniGameOpen || lostFoundOpen || mysteryCarrotOpen) return;
-  shopOpen = true;
-  scrollQueuePx = 0;
-  shopTitle.textContent = info.title;
-  shopBody.textContent = info.body;
-  shopCta.textContent = info.cta + ' →';
-  shopCta.href = info.href;
-  shopModal.classList.add('open');
-  shopModal.setAttribute('aria-hidden', 'false');
-}
-function closeShop(){
-  shopOpen = false;
-  shopModal.classList.remove('open');
-  shopModal.setAttribute('aria-hidden', 'true');
-}
-document.querySelectorAll('.storefront[data-shop]').forEach(a => {
-  a.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openShop(a.dataset.shop); });
-});
-document.getElementById('shopBackdrop').addEventListener('click', closeShop);
-document.getElementById('shopClose').addEventListener('click', closeShop);
-shopCta.addEventListener('click', (e) => { if(shopCta.getAttribute('href') === '#') e.preventDefault(); });
-window.addEventListener('keydown', (e) => { if(shopOpen && e.key === 'Escape') closeShop(); });
-
-// shop signs pop up as Pete walks past (works on touch screens — no hover)
-const shopSigns = [...document.querySelectorAll('.storefront[data-shop]')].map(el => ({ el, near:false }));
-(function popSigns(){
-  const cx = window.innerWidth / 2;
-  for(const s of shopSigns){
-    const r = s.el.getBoundingClientRect();
-    const near = hasArrived && Math.abs(r.left + r.width / 2 - cx) < 220 * uiScale;
-    if(near !== s.near){ s.near = near; s.el.classList.toggle('near', near); }
-  }
-  requestAnimationFrame(popSigns);
-})();
-
-/* ==========================================================================
-   MOCKUP 4: banana stand shows your best mini-game score
+   MOCKUP: banana stand shows your best mini-game score
    ========================================================================== */
 const bananaBest = document.getElementById('bananaBest');
 function renderBest(){

@@ -657,55 +657,7 @@ body{
    MOCKUP IDEAS (branch ideas-mockup)
    ========================================================================== */
 
-/* 1. shop doors — hanging pixel signs, pop up as Pete passes */
-.storefront[data-shop]{
-  width:calc(62px * var(--s));
-  min-width:40px;
-  max-width:none;
-  font-size:max(6.5px, calc(9px * var(--s)));
-  bottom:auto;
-  top:47%;               /* hangs above the doors, over Pete's head */
-  cursor:pointer;
-  border-width:max(2px, calc(3px * var(--s)));
-  transform-origin:50% 0%;
-  animation:signSway 3s ease-in-out infinite;
-  transition:transform .3s cubic-bezier(.3,1.6,.5,1);
-}
-.storefront[data-shop]::before{  /* little hanging bracket */
-  content:''; position:absolute; left:50%; top:-14%; width:2px; height:14%;
-  background:var(--ink); transform:translateX(-50%);
-}
-@keyframes signSway{ 0%,100%{ rotate:-3deg; } 50%{ rotate:3deg; } }
-.storefront[data-shop].near,
-.storefront[data-shop]:hover{ transform:translateY(-6%) scale(1.7); z-index:50; animation-duration:1.2s; }
-.shop-card{ min-width:min(320px, 86vw); max-width:90vw; }
-.shop-card .video-modal-close{ top:-20px; right:-20px; }
-.shop-card-sign{
-  display:inline-block;
-  font-size:18px;
-  color:var(--red);
-  background:#fff;
-  border:4px solid var(--ink);
-  box-shadow:4px 5px 0 rgba(0,0,0,0.3);
-  padding:10px 16px;
-  margin-bottom:18px;
-  transform:rotate(-2deg);
-}
-.shop-card p{ font-size:10px; line-height:1.9; margin:0 0 20px; }
-.shop-card-cta{
-  display:inline-block;
-  font-size:11px;
-  color:var(--ink);
-  background:var(--yellow);
-  border:3px solid var(--ink);
-  box-shadow:3px 4px 0 rgba(0,0,0,0.3);
-  padding:10px 16px;
-  text-decoration:none;
-}
-.shop-card-cta:active{ transform:scale(0.95); }
-.shop-card-note{ font-size:7px; opacity:.5; margin-top:14px; }
-
-/* 2 + 5. lap / street-complete banner */
+/* street-complete banner */
 .lap-banner{
   position:fixed;
   top:18%;
@@ -756,24 +708,3 @@ body{
   0%{ transform:translateX(-50%) scale(1); } 40%{ transform:translateX(-50%) scale(1.4); } 100%{ transform:translateX(-50%) scale(1); }
 }
 
-/* 5. time of day — one cheap tint layer over the street (no filters, so it
-   stays smooth on phones). Sits above Pete and the props, below the UI. */
-.tod-overlay{
-  position:fixed;
-  inset:0;
-  z-index:16;
-  pointer-events:none;
-  opacity:0;
-  transition:opacity 2.5s ease, background 2.5s ease;
-}
-body[data-tod="sunset"] .tod-overlay{
-  opacity:1;
-  background:linear-gradient(to bottom, rgba(255,110,60,.34), rgba(255,170,80,.16) 60%, rgba(120,40,80,.18));
-}
-body[data-tod="night"] .tod-overlay{
-  opacity:1;
-  background:
-    radial-gradient(ellipse at 50% 85%, rgba(255,220,140,.22), transparent 45%),
-    linear-gradient(to bottom, rgba(8,12,50,.68), rgba(15,20,70,.5) 60%, rgba(5,8,30,.55));
-}
-.hint{ z-index:21; }
