@@ -141,10 +141,39 @@ function playAnim(frames, frameMs, durationMs, onDone){
   animOnDone = onDone || null;
 }
 
+// iPhone fix: Safari's toolbar shows/hides while you touch the screen, which
+// changes the visible height every time. Rescaling the street on each of
+// those changes made it jump forwards/backwards mid-walk. So the art size is
+// locked to the LARGE viewport height (toolbar hidden) and only re-laid-out
+// when the width changes (rotation) — a toolbar change now just crops a
+// sliver of sky/sidewalk instead of rescaling everything.
+const lvhProbe = document.createElement('div');
+lvhProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:100lvh;visibility:hidden;pointer-events:none';
+document.body.appendChild(lvhProbe);
+let lastLayoutW = -1, lastArtH = 0;
+
+function placeVertical(viewportHeight, artH){
+  // px from the bottom of the screen to the sidewalk line / the art's bottom
+  const groundBottom = viewportHeight / 2 - (GROUND_FRACTION - 0.5) * artH;
+  const artBottom = viewportHeight / 2 - artH / 2;
+  document.documentElement.style.setProperty('--app-h', viewportHeight + 'px');
+  document.documentElement.style.setProperty('--ground-bottom', groundBottom + 'px');
+  document.documentElement.style.setProperty('--art-bottom', artBottom + 'px');
+  pete.style.bottom = groundBottom + 'px';
+}
+
 function layout(){
   const viewportWidth = window.innerWidth;
   const viewportHeight = window.innerHeight;
-  document.documentElement.style.setProperty('--app-h', viewportHeight + 'px');
+  let artH = Math.round(Math.max(viewportHeight, lvhProbe.offsetHeight || 0));
+  if(viewportWidth === lastLayoutW){
+    artH = Math.max(artH, lastArtH);      // height-only change: never shrink
+    if(artH === lastArtH){ placeVertical(viewportHeight, artH); return; }
+  }
+  lastLayoutW = viewportWidth;
+  lastArtH = artH;
+  document.documentElement.style.setProperty('--art-height', artH + 'px');
+  placeVertical(viewportHeight, artH);
 
   leadMargin.style.width = viewportWidth + 'px';
   trailMargin.style.width = viewportWidth + 'px';
@@ -168,11 +197,8 @@ function layout(){
   const totalTrackWidth = viewportWidth + sceneWidth + viewportWidth;
   maxTranslate = Math.max(totalTrackWidth - viewportWidth, 0);
 
-  const artTop = (viewportHeight - artHeightPx) / 2;
-  const groundY = artTop + GROUND_FRACTION * artHeightPx;
   const peteHeightPx = artHeightPx * PETE_HEIGHT_RATIO;
   pete.style.height = peteHeightPx + 'px';
-  pete.style.bottom = (viewportHeight - groundY) + 'px';
 
   // idle spot: static, 300px left of the logo (which sits at screen centre
   // at rest, since leadMargin is centred and currentX starts at 0).
@@ -536,10 +562,13 @@ window.addEventListener('touchstart', (e) => {
   const el = e.target.closest ? e.target : null;
   const pad = el && el.closest('.walk-pad');
   if(!pad && el && el.closest(TOUCH_INTERACTIVE)) return;
+  // claim the touch so iOS doesn't start its own gestures (magnifier,
+  // callout, toolbar reveal, double-tap zoom) under the walking thumb
+  if(e.cancelable) e.preventDefault();
   holdTouchId = t.identifier;
   holdFromPad = !!pad;
   setHold(pad ? Number(pad.dataset.dir) : (t.clientX >= window.innerWidth / 2 ? 1 : -1));
-}, { passive:true });
+}, { passive:false });
 window.addEventListener('touchmove', (e) => {
   if(holdTouchId === null) return;
   e.preventDefault(); // no page bounce / pull-to-refresh while walking
@@ -581,7 +610,7 @@ function drainScrollQueue(dtMs){
     // MAX_SCROLL_PX_PER_SEC was tuned on the ~945px desktop, so scale it with
     // the screen height to keep the same walk speed through the street.
     if(step !== 0 && !isWrapping){
-      const delta = step / (SCROLL_LENGTH_VH * window.innerHeight / uiScale);
+      const delta = step / (SCROLL_LENGTH_VH * REF_ART_HEIGHT);
       if(step > 0){
         walkProgress = Math.min(1, walkProgress + delta);
         facingLeft = false;
@@ -811,8 +840,10 @@ Promise.race([criticalLoad, loadingTimeout]).then(() => {
 });
 
 // --- mute / sound-on toggle, applies to every audio element on the page ---
-let isMuted = false;
-try { isMuted = localStorage.getItem('eatsWithPeteMuted') === '1'; } catch(e) {}
+// Sound starts OFF — nothing plays until the visitor taps the speaker
+// button. Their choice is remembered for next time.
+let isMuted = true;
+try { const saved = localStorage.getItem('eatsWithPeteMuted'); if(saved !== null) isMuted = saved === '1'; } catch(e) {}
 
 window.isSiteMuted = () => isMuted; // read by banana-game.js — Web Audio synth SFX aren't <audio> elements, so applyMuteState()'s querySelectorAll can't reach them
 
@@ -830,9 +861,7 @@ muteBtn.addEventListener('click', () => {
   if(!isMuted) ambienceSound.play().catch(() => {});
 });
 
-// --- ambience: attempt autoplay immediately on load, in case this domain
-// has already crossed the browser's media-engagement threshold ---
-ambienceSound.play().catch(() => {});
+// (no autoplay on load — sound is off until the visitor turns it on)
 
 // --- unlock every sound on the page on the first real user gesture -------
 // Browsers require an actual "user activation" event (click, keydown,

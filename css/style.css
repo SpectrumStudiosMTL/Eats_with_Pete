@@ -211,7 +211,7 @@ body{
   position:fixed;
   /* 100% - GROUND_FRACTION(87%) so the cart's wheels sit on the same
      sidewalk line Pete walks along */
-  bottom:13%;
+  bottom:var(--ground-bottom, 13%); /* sidewalk line, set in main.js */
   left:0; /* explicit anchor — horizontal position is driven entirely by
      the JS transform below, left:0 just fixes the static baseline */
   width:calc(420px * var(--s)); /* scales with the art (420px on desktop). was width:16% (capped by max-width:420px anyway since
@@ -232,7 +232,7 @@ body{
 
 .bro-car-prop{
   position:fixed;
-  bottom:0; /* cropped flush at the art's bottom edge by design, not the sidewalk-line offset the cart uses */
+  bottom:var(--art-bottom, 0px); /* cropped flush at the art's bottom edge by design, not the sidewalk-line offset the cart uses */
   left:0; /* explicit anchor — horizontal position driven by the JS transform, same pattern as .cart-prop */
   width:calc(1500px * var(--s)); /* scales with the art. almost doubled from 806px — meant to read as a close foreground object, per feedback */
   z-index:15; /* same foreground tier as .cart-prop, above Pete (z-index:10) */
@@ -766,7 +766,9 @@ body{
     align-items:center;
     justify-content:center;
     position:fixed;
-    bottom:calc(14px + env(safe-area-inset-bottom, 0px));
+    /* kept away from the screen edges: Safari uses the bottom edge to
+       show its toolbar and the left edge for swipe-back */
+    bottom:calc(max(44px, 8vh) + env(safe-area-inset-bottom, 0px));
     z-index:30;                 /* above the cart / B.R.O. car */
     width:68px;
     height:68px;
@@ -782,9 +784,9 @@ body{
     touch-action:none;
     transition:transform .08s, background .08s;
   }
-  .walk-pad-back{ left:calc(14px + env(safe-area-inset-left, 0px)); opacity:.75; }
-  .walk-pad-fwd { right:calc(14px + env(safe-area-inset-right, 0px)); }
+  .walk-pad-back{ left:calc(30px + env(safe-area-inset-left, 0px)); opacity:.75; }
+  .walk-pad-fwd { right:calc(30px + env(safe-area-inset-right, 0px)); }
   .walk-pad.active{ background:var(--yellow); transform:scale(0.92); opacity:1; }
   /* the hint sits between the pads */
-  .hint{ bottom:calc(36px + env(safe-area-inset-bottom, 0px)); }
+  .hint{ bottom:calc(max(44px, 8vh) + 26px + env(safe-area-inset-bottom, 0px)); }
 }
